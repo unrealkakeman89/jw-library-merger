@@ -1,0 +1,13 @@
+# Real backups and merge reports contain personal notes: never commit them
+*.jwlibrary
+*.jwlplaylist
+*.report.txt
+userData.db*
+
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/

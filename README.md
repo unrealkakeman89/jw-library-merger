@@ -27,7 +27,12 @@ checked the result.
 
 `python web/build.py` builds a web page in `web/dist` that runs the same Python code in the
 browser, so it also works on a phone. The backups are read on the device and are not uploaded.
-Any web server can host the folder. To try it on your computer:
+Each change to `main` puts the page online at
+<https://unrealkakeman89.github.io/jw-library-merger/>, once GitHub Pages is turned on in the
+repository settings with **GitHub Actions** as its source. The page includes
+[Pyodide](https://pyodide.org), which is licensed under MPL-2.0.
+
+To try it on your computer:
 
 ```bash
 python web/build.py

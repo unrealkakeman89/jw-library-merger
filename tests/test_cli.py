@@ -64,7 +64,7 @@ def test_damaged_files(older, newer, tmp_path, capsys):
     assert "Cannot open" in fails(capsys, tmp_path / "none.jwlibrary", second, target)
     first = older.save()
     content = bytearray(first.read_bytes())
-    content[2000:3000] = bytes(1000)
+    content[2000:3000] = (byte ^ 0xFF for byte in content[2000:3000])
     first.write_bytes(content)
     assert "damaged" in fails(capsys, first, second, target)
 

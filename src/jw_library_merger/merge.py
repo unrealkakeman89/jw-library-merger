@@ -26,11 +26,22 @@ BIBLE_BOOKS = (
 
 
 @dataclass
+class Conflict:
+    title: str
+    kept: str
+    dropped: str
+
+    def __str__(self):
+        kept, dropped = (text.replace("\n", "\n            ") for text in (self.kept, self.dropped))
+        return f"{self.title}\n   Kept:    {kept}\n   Dropped: {dropped}"
+
+
+@dataclass
 class Report:
     base: str = ""
     other: str = ""
     added: Counter = field(default_factory=Counter)
-    conflicts: list[str] = field(default_factory=list)
+    conflicts: list[Conflict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     def text(self):
@@ -172,9 +183,7 @@ class _Merger:
         return new_id
 
     def conflict(self, title, kept, dropped):
-        self.report.conflicts.append(
-            f"{title}\n   Kept:    {_indent(kept)}\n   Dropped: {_indent(dropped)}"
-        )
+        self.report.conflicts.append(Conflict(title, kept, dropped))
 
     def place(self, location_id):
         """Describe a location of the result for the report."""
@@ -190,7 +199,7 @@ class _Merger:
             parts.append(f"{name} {row['ChapterNumber'] or ''}".strip())
         elif row["DocumentId"]:
             parts.append(f"document {row['DocumentId']}")
-        if row["Title"]:
+        if row["Title"] and row["Title"] not in parts:
             parts.append(f'"{row["Title"]}"')
         return ", ".join(parts)
 
@@ -496,10 +505,6 @@ class _Merger:
                 known.add(key)
                 last[tag] += 1
                 self.add("TagMap", row, TagId=tag, Position=last[tag], **links)
-
-
-def _indent(text):
-    return str(text).replace("\n", "\n            ")
 
 
 def _describe_mark(mark):

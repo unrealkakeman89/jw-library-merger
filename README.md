@@ -23,6 +23,17 @@ This creates two files:
 **Restoring a backup replaces everything in the app.** Keep both original backups until you have
 checked the result.
 
+### In a browser
+
+`python web/build.py` builds a web page in `web/dist` that runs the same Python code in the
+browser, so it also works on a phone. The backups are read on the device and are not uploaded.
+Any web server can host the folder. To try it on your computer:
+
+```bash
+python web/build.py
+python -m http.server --directory web/dist
+```
+
 ## What happens when both backups differ
 
 | | Kept |

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup merger</title>
+<meta name="claude:search" content="A tool that merges two JW Library backup files into one, entirely in the browser. A person picks two .jwlibrary files, merges them, reads what was added and which versions were dropped, and saves the result. Two paper sheets with highlighter strokes on a yellow ground. Also known as a JWL merger or backup combiner.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Literata:opsz,wght@7..72,700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17150f);--ink:light-dark(#1c1a14,#f4efe0);--soft:light-dark(#5d584a,#b9b19b);
+--top:light-dark(#ffdf3d,#3d3407);--sheet:light-dark(#fff,#211e15);--line:light-dark(#d9d3c1,#48422f);--go:light-dark(#1c1a14,#ffdf3d);--goink:light-dark(#fff,#1c1a14);
+--yellow:light-dark(#ffe873,#7a6710);--green:light-dark(#a9e5a0,#2f6b35);--blue:light-dark(#a5d8ff,#245b85);--pink:light-dark(#ffb9cf,#87395a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,5vw,56px);padding-inline:max(5vw,16px)}
+.band>*{max-width:900px;margin-inline:auto}
+#top{background:var(--top)}
+h1,h2{font-family:Literata,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
+#result h2{scroll-margin-top:24px;outline:0}h1{font-size:clamp(32px,6vw,48px)}h2{font-size:26px}h3{font-size:17px;margin:0}
+p{margin:0;max-width:65ch}
+#top>p{margin-top:12px}
+#sheets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,3vw,28px);margin-block:28px 20px}
+.sheet{position:relative;display:flex;flex-direction:column;gap:14px;min-height:clamp(210px,34vw,270px);padding:clamp(14px,3vw,24px);background:var(--sheet);border-radius:4px;box-shadow:0 2px 0 light-dark(#d4b100,#1f1a03),0 12px 28px #0002}
+.sheet:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.sheet input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.sheet b{font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.sheet span{color:var(--soft);font-size:15px}
+.marks{display:grid;gap:9px;margin-top:auto}
+.marks i{height:13px;border-radius:2px;background:var(--line);opacity:.55}
+.sheet.full .marks i{opacity:1}
+.sheet.full .marks i:nth-child(2){background:var(--a)}.sheet.full .marks i:nth-child(4){background:var(--b)}
+button{font:600 17px/1.2 Figtree,system-ui,sans-serif;min-height:52px;padding:12px 24px;border:2px solid var(--go);border-radius:4px;background:var(--go);color:var(--goink);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button.second{background:none;color:var(--ink);border-color:currentColor}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#merge{width:100%}
+#status{margin-top:14px;min-height:1.55em}
+progress{display:block;width:100%;height:8px;margin-top:10px;accent-color:var(--ink)}
+.error{padding:12px 14px;background:var(--sheet);border:2px solid light-dark(#b3261e,#ff8a80);border-radius:4px}
+#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;list-style:none;margin:20px 0 28px auto;padding:0}
+#counts b{display:block;font:700 40px/1.1 Literata,Georgia,serif;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+#saved{margin-top:14px}
+.part{margin-top:36px}.part p{margin-top:6px}
+#warnings{padding-left:20px;margin:8px 0 0;overflow-wrap:anywhere}
+.clash{padding-block:20px;border-top:1px solid var(--line)}
+#clashes{margin-top:18px}
+.clash div{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:10px}
+.clash p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+.clash mark{color:inherit;padding:2px 8px;border-radius:2px;font-weight:600;font-size:14px}
+.kept{background:var(--green)}.dropped{background:var(--pink)}
+#more{margin-top:8px}
+#how{background:light-dark(#f6f2e4,#211e15)}
+#how ol{padding-left:22px;margin:14px 0 0;max-width:65ch}#how li{margin-top:8px}
+details{margin-top:22px;max-width:65ch}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details li{margin-top:6px}details ul{margin:0;padding-left:22px}
+@media(max-width:420px){.sheet b{font-size:16px}.row button{width:100%}}
+</style>
+</head>
+<body>
+<section class="band" id="top">
+  <h1>Merge two JW Library backups</h1>
+  <p>Your files stay on this device. Both originals are left as they are.</p>
+  <div id="sheets">
+    <label class="sheet" style="--a:var(--yellow);--b:var(--blue)">
+      <b>First backup</b><span>Choose a .jwlibrary file</span>
+      <span class="marks" aria-hidden="true"><i></i><i style="width:82%"></i><i></i><i style="width:58%"></i></span>
+      <input type="file" id="first">
+    </label>
+    <label class="sheet" style="--a:var(--green);--b:var(--pink)">
+      <b>Second backup</b><span>Choose a .jwlibrary file</span>
+      <span class="marks" aria-hidden="true"><i></i><i style="width:64%"></i><i></i><i style="width:88%"></i></span>
+      <input type="file" id="second">
+    </label>
+  </div>
+  <button id="merge" disabled>Merge backups</button>
+  <div id="status" role="status"></div>
+  <progress id="progress" max="1" value="0" aria-label="Loading the merger" hidden></progress>
+</section>
+
+<section class="band" id="result" hidden>
+  <h2 tabindex="-1">Your merged backup is ready</h2>
+  <ul id="counts"></ul>
+  <div class="row">
+    <button id="save">Save merged backup</button>
+    <button id="save-report" class="second">Save report</button>
+  </div>
+  <p id="saved" role="status"></p>
+  <div class="part" id="warning-part" hidden><h3>Worth knowing</h3><ul id="warnings"></ul></div>
+  <div class="part" id="clash-part">
+    <h3 id="clash-title"></h3>
+    <p id="clash-intro"></p>
+    <div id="clashes"></div>
+    <button id="more" class="second" hidden></button>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <h2>Put it back in JW Library</h2>
+  <ol>
+    <li>Save the merged backup to your device.</li>
+    <li class="rename">Rename it so that it ends in <b>.jwlibrary</b> instead of <b>.zip</b>. Don't unpack it. On iPhone, touch and hold the file in the Files app and choose Rename. If you can't see the ending, turn on Show All Extensions in the view options first.</li>
+    <li>In JW Library, restore that file as a backup. This replaces everything in the app, so keep both original backups until you have checked the result.</li>
+  </ol>
+  <details>
+    <summary>What happens when the backups disagree</summary>
+    <ul>
+      <li>The most recently edited version of a note is kept.</li>
+      <li>Overlapping highlights in one color are joined. In different colors, the more recently changed backup wins.</li>
+      <li>For different answers in the same field, the more recently changed backup wins.</li>
+      <li>Two bookmarks in the same slot are both kept if another slot is free.</li>
+      <li>Something you deleted on only one device comes back, because backups don't record deletions.</li>
+    </ul>
+  </details>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const PAGE = 50;
+const inputs = [$("first"), $("second")];
+// On claude.ai files are saved through the viewer, which accepts .zip but not .jwlibrary.
+const hosted = Boolean(window.claude?.use);
+let worker, ready = false, merging = false, merged, downloads = null, shown = 0;
+
+for (const item of document.querySelectorAll(".rename")) item.hidden = !hosted;
+if (hosted) window.claude.use("downloads").then(found => { downloads = found; });
+
+const size = bytes => bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+const chosen = () => inputs.map(input => input.files[0]);
+const element = (tag, text, name) => Object.assign(document.createElement(tag), { textContent: text, className: name ?? "" });
+
+function say(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
+
+function update() {
+  const [a, b] = chosen();
+  const same = a && b && a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  $("merge").disabled = !a || !b || same || merging;
+  $("merge").textContent = merging ? "Merging…" : "Merge backups";
+  for (const input of inputs) input.disabled = merging;
+  $("progress").hidden = ready || !worker || !merging;
+  if (same) say("You chose the same file twice. Choose the backup of your other device.", true);
+}
+
+function startWorker() {
+  if (worker) return;
+  ready = false;
+  worker = new Worker(new URL("./worker.js", document.baseURI), { type: "module" });
+  worker.onerror = () => broken();
+  worker.onmessage = ({ data }) => handlers[data.type](data);
+}
+
+function broken() {
+  worker?.terminate();
+  worker = null;
+  merging = false;
+  say("The merger could not be loaded. Check your connection and try again.", true);
+  update();
+}
+
+function finish(message) {
+  merging = false;
+  say(message ?? "", Boolean(message));
+  update();
+}
+
+const handlers = {
+  progress({ part }) { $("progress").value = part; },
+  ready() { ready = true; if (merging) say("Merging your backups…"); update(); },
+  broken,
+  refused({ message }) { finish(message); },
+  failed({ message }) { finish(`Something went wrong, and nothing was merged. ${message}`); },
+  merged({ result, bytes }) {
+    merged = { text: result.text, conflicts: result.conflicts, file: new Blob([bytes], { type: "application/zip" }) };
+    finish();
+    show(result);
+  },
+};
+
+function show({ base, added, warnings, conflicts }) {
+  const counts = added.length ? added : [[0, "new items: one backup already had everything"]];
+  $("counts").replaceChildren(...counts.map(([what, count]) => {
+    const item = element("li", added.length ? what : count);
+    item.prepend(element("b", added.length ? count.toLocaleString() : what));
+    return item;
+  }));
+  $("warning-part").hidden = !warnings.length;
+  $("warnings").replaceChildren(...warnings.map(text => element("li", text)));
+  const n = conflicts.length;
+  $("clash-title").textContent = n ? `${n.toLocaleString()} ${n === 1 ? "difference" : "differences"} to check` : "No differences to check";
+  $("clash-intro").textContent = n
+    ? `${base} was changed most recently. The dropped versions are only in your originals and the report, so save the report too.`
+    : "The two backups did not disagree about anything.";
+  $("clashes").replaceChildren();
+  shown = 0;
+  showMore();
+  $("saved").textContent = "";
+  $("result").hidden = false;
+  const title = $("result").querySelector("h2");
+  title.focus({ preventScroll: true });
+  title.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+}
+
+function showMore() {
+  for (const { title, kept, dropped } of merged.conflicts.slice(shown, shown + PAGE)) {
+    const clash = element("article", "", "clash"), sides = element("div", "");
+    for (const [label, text, name] of [["Kept", kept, "kept"], ["Dropped", dropped, "dropped"]]) {
+      const side = element("section", "");
+      side.append(element("mark", label, name), element("p", text));
+      sides.append(side);
+    }
+    clash.append(element("h3", title), sides);
+    $("clashes").append(clash);
+  }
+  shown = Math.min(shown + PAGE, merged.conflicts.length);
+  const left = merged.conflicts.length - shown;
+  $("more").hidden = !left;
+  $("more").textContent = `Show ${Math.min(left, PAGE)} more`;
+}
+
+const REFUSALS = {
+  declined: "Not saved. Press the button again when you're ready.",
+  rate_limited: "Finish the save that is already open, then try again.",
+  host_unavailable: "This app can't save files. Open this page in a browser instead.",
+};
+
+async function save(extension, data) {
+  const day = new Date(), two = n => String(n).padStart(2, "0");
+  const filename = `merged-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.${extension}`;
+  if (!hosted) {
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([data], { type: "application/octet-stream" })), download: filename });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    $("saved").textContent = `Saved as ${filename}.`;
+    return;
+  }
+  if (!downloads) {
+    $("saved").textContent = "Saving isn't available here yet. Wait a moment, or open this page in a browser.";
+    return;
+  }
+  try {
+    await downloads.save({ filename, data });
+    $("saved").textContent = extension === "zip" ? "Saved. Now rename it to end in .jwlibrary, as described below." : "Report saved.";
+  } catch (error) {
+    $("saved").textContent = REFUSALS[error?.code] ?? "Saving didn't work here. Open this page in a browser and try again.";
+  }
+}
+
+for (const input of inputs) input.addEventListener("change", () => {
+  const sheet = input.closest(".sheet"), file = input.files[0];
+  sheet.classList.toggle("full", Boolean(file));
+  sheet.querySelector("b").textContent = file ? file.name.replace(/\.jwlibrary$/i, "") : input.id === "first" ? "First backup" : "Second backup";
+  sheet.querySelector("span").textContent = file ? `${size(file.size)}. Tap to change` : "Choose a .jwlibrary file";
+  $("result").hidden = true;
+  say("");
+  startWorker(); // loads while the second file is being chosen
+  update();
+});
+$("merge").addEventListener("click", () => {
+  merging = true;
+  $("result").hidden = true;
+  startWorker();
+  say(ready ? "Merging your backups…" : "Loading the merger (13 MB, only needed once per visit)…");
+  worker.postMessage({ files: chosen() });
+  update();
+});
+$("save").addEventListener("click", () => save(hosted ? "zip" : "jwlibrary", merged.file));
+$("save-report").addEventListener("click", () => save("txt", merged.text));
+$("more").addEventListener("click", showMore);
+// A browser may restore earlier choices on reload
+for (const input of inputs) if (input.files[0]) input.dispatchEvent(new Event("change"));
+}
+</script>
+</body>
+</html>
